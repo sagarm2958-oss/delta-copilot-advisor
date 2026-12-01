@@ -653,6 +653,7 @@ def btc_data():
     return {
         "error": "BTC not found"
     }
+
 @app.get("/btc-analysis")
 def btc_analysis():
 
@@ -678,11 +679,41 @@ def btc_analysis():
         sentiment = "Bearish"
 
     return {
-        "symbol": btc["symbol"],
+        "symbol": btc.get("symbol", "BTCUSDT"),
         "funding_rate": funding,
         "oi_change_6h": oi_change,
         "sentiment": sentiment
     }
+
+@app.get("/btc-levels")
+def btc_levels():
+
+    btc = btc_data()
+
+    current_price = float(
+        btc.get("mark_price", 0)
+    )
+
+    day_high = float(
+        btc.get("high", 0)
+    )
+
+    day_low = float(
+        btc.get("low", 0)
+    )
+
+    support = day_low
+
+    resistance = day_high
+
+    return {
+        "symbol": "BTCUSDT",
+        "current_price": current_price,
+        "support": support,
+        "resistance": resistance,
+        "range": resistance - support
+    }
+
 @app.get("/ai-market-context")
 def ai_market_context(
     capital: int = 100000,
@@ -718,15 +749,21 @@ def ai_prompt(
 
     market = context["market_context"]
 
+    btc_levels_info = btc_levels()
+
     prompt = f"""
-User Profile:
+You are a professional crypto derivatives trader.
+
+Your task is to analyze the market context and recommend the SINGLE BEST trading opportunity.
+
+USER PROFILE
 
 Capital: {capital}
-Risk: {risk}
-Duration: {duration}
-Goal: {goal}
+Risk Appetite: {risk}
+Holding Duration: {duration}
+Investment Goal: {goal}
 
-Live Market Context:
+MARKET CONTEXT
 
 Recommended Asset:
 {market['recommended_asset']}
@@ -740,25 +777,51 @@ BTC Sentiment:
 Market Score:
 {market['market_score']}
 
-Current Strategy Engine Output:
+Current Strategy Engine Suggestion:
 {market['strategy']}
 
-Reason:
+Reasoning From Strategy Engine:
 {market['reason']}
 
-Act as a professional crypto
-derivatives trader.
+BTC PRICE LEVELS
 
-Recommend the best possible
-futures or options strategy.
+Current BTC Price:
+{btc_levels_info['current_price']}
 
-Explain:
-1. Why
-2. Entry approach
-3. Risk
-4. What could invalidate
-   the trade.
-"""
+Support:
+{btc_levels_info['support']}
+
+Resistance:
+{btc_levels_info['resistance']}
+
+Trading Range:
+{btc_levels_info['range']}
+
+IMPORTANT INSTRUCTIONS
+
+You are NOT required to follow the strategy engine.
+
+You may agree OR disagree with the strategy suggestion.
+
+Use the provided market context and BTC analysis to determine the best opportunity.
+
+If market conditions are poor, recommend NO TRADE.
+
+RESPONSE FORMAT
+
+1. Market Assessment
+2. Recommended Asset
+3. Recommended Strategy
+4. Entry Plan
+5. Stop Loss / Risk Level
+6. Profit Targets
+7. Reasons Supporting The Trade
+8. What Could Invalidate The Trade
+9. Confidence Score (0-100%)
+10. Final Verdict
+
+The response should be concise, practical, and focused on execution.
+    """
 
     return {
         "prompt": prompt
