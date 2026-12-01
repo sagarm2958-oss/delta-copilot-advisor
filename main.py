@@ -454,34 +454,65 @@ def strategy_advisor(
 
     analysis = market_analysis()
 
-    strategy = "Long Futures"
+    btc_info = btc_analysis()
 
-    # Goal-based strategy selection
+    trend_info = trend_analysis()
+
+    score_info = market_score()
+
+    # Base Strategy from BTC market structure
+
+    strategy = "No Trade"
+
+    if btc_info["sentiment"] == "Strong Bullish":
+        strategy = "Long Futures"
+
+    elif btc_info["sentiment"] == "Weak Bullish":
+        strategy = "Bull Call Spread"
+
+    elif btc_info["sentiment"] == "Bearish":
+        strategy = "Protective Put"
+
+    # User goal adjustments
+
     if goal == "income":
         strategy = "Covered Call"
 
     elif goal == "hedge":
         strategy = "Protective Put"
 
-    elif goal == "growth":
-        strategy = "Long Futures"
-
     elif goal == "speculation":
-        strategy = "Leveraged Futures"
+
+        if btc_info["sentiment"] in [
+            "Strong Bullish",
+            "Weak Bullish"
+        ]:
+            strategy = "Leveraged Futures"
 
     # Risk adjustments
+
     if risk == "low":
-        strategy = "Bull Call Spread"
+
+        if strategy in [
+            "Long Futures",
+            "Leveraged Futures"
+        ]:
+            strategy = "Bull Call Spread"
 
     elif risk == "high":
-        strategy = "Leveraged Futures"
 
-    score_info = market_score()
+        if btc_info["sentiment"] in [
+            "Strong Bullish",
+            "Weak Bullish"
+        ]:
+            strategy = "Leveraged Futures"
 
     return {
         "recommended_asset": selected_asset,
         "market_score": score_info["market_score"],
         "market_sentiment": score_info["sentiment"],
+        "btc_sentiment": btc_info["sentiment"],
+        "trend_analysis": trend_info,
         "strategy": strategy,
         "reason": analysis["analysis"],
         "capital": capital,
@@ -573,4 +604,137 @@ def market_analysis():
         "analysis":
         f"{top_asset} is the strongest core asset "
         f"under current market conditions."
+    }
+@app.get("/trend-analysis")
+def trend_analysis():
+
+    assets = major_assets()
+
+    trends = []
+
+    for asset in assets["assets"]:
+
+        symbol = asset["symbol"]
+
+        funding = float(
+            asset.get("funding_rate", 0)
+        )
+
+        if funding > 0:
+            trend = "Bullish"
+
+        elif funding < 0:
+            trend = "Bearish"
+
+        else:
+            trend = "Neutral"
+
+        trends.append({
+            "symbol": symbol,
+            "trend": trend,
+            "funding_rate": funding
+        })
+
+    return {
+        "trends": trends
+    }
+@app.get("/btc-data")
+def btc_data():
+
+    tickers = get_tickers()
+    data = tickers.get("result", [])
+
+    for item in data:
+
+        if item.get("symbol") == "BTCUSDT":
+
+            return item
+
+    return {
+        "error": "BTC not found"
+    }
+@app.get("/btc-analysis")
+def btc_analysis():
+
+    btc = btc_data()
+
+    funding = float(
+        btc.get("funding_rate", 0)
+    )
+
+    oi_change = float(
+        btc.get("oi_change_usd_6h", 0)
+    )
+
+    sentiment = "Neutral"
+
+    if funding > 0 and oi_change > 0:
+        sentiment = "Strong Bullish"
+
+    elif funding > 0 and oi_change < 0:
+        sentiment = "Weak Bullish"
+
+    elif funding < 0 and oi_change < 0:
+        sentiment = "Bearish"
+
+    return {
+        "symbol": btc["symbol"],
+        "funding_rate": funding,
+        "oi_change_6h": oi_change,
+        "sentiment": sentiment
+    }
+@app.get("/eth-data")
+def eth_data():
+
+    tickers = get_tickers()
+    data = tickers.get("result", [])
+
+    for item in data:
+
+        if item.get("symbol") == "ETHUSDT":
+
+            return item
+
+    return {
+        "error": "ETH not found"
+    }
+@app.get("/eth-analysis")
+def eth_analysis():
+
+    eth = eth_data()
+
+    funding = float(
+        eth.get("funding_rate", 0)
+    )
+
+    oi_change = float(
+        eth.get("oi_change_usd_6h", 0)
+    )
+
+    sentiment = "Neutral"
+
+    if funding > 0 and oi_change > 0:
+        sentiment = "Strong Bullish"
+
+    elif funding > 0 and oi_change < 0:
+        sentiment = "Weak Bullish"
+
+    elif funding < 0 and oi_change < 0:
+        sentiment = "Bearish"
+
+    return {
+        "symbol": eth["symbol"],
+        "funding_rate": funding,
+        "oi_change_6h": oi_change,
+        "sentiment": sentiment
+    }
+@app.get("/market-regime")
+def market_regime():
+
+    btc = btc_analysis()
+    eth = eth_analysis()
+
+    return {
+        "btc_sentiment": btc["sentiment"],
+        "eth_sentiment": eth["sentiment"]
     }
