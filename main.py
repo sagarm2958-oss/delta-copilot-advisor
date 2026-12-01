@@ -306,3 +306,271 @@ def recommend(
         "capital": capital,
         "duration": duration
     }
+@app.get("/market-health")
+def market_health():
+
+    tickers = get_tickers()
+    data = tickers.get("result", [])
+
+    total_volume = 0
+    positive_funding = 0
+    negative_funding = 0
+
+    for item in data:
+
+        total_volume += float(
+            item.get("volume", 0)
+        )
+
+        funding = float(
+            item.get("funding_rate", 0)
+        )
+
+        if funding > 0:
+            positive_funding += 1
+
+        elif funding < 0:
+            negative_funding += 1
+
+    return {
+        "total_markets": len(data),
+        "positive_funding_markets":
+            positive_funding,
+        "negative_funding_markets":
+            negative_funding,
+        "total_volume":
+            round(total_volume, 2)
+    }
+@app.get("/smart-recommendation")
+def smart_recommendation(
+    capital: int = Query(100000),
+    risk: str = Query("medium")
+):
+
+    health = market_health()
+
+    positive = health["positive_funding_markets"]
+    negative = health["negative_funding_markets"]
+
+    if positive > negative:
+
+        if risk == "low":
+
+            return {
+                "strategy": "Bull Call Spread",
+                "market_view": "Bullish",
+                "capital": capital
+            }
+
+        if risk == "medium":
+
+            return {
+                "strategy": "Long Futures",
+                "market_view": "Bullish",
+                "capital": capital
+            }
+
+        return {
+            "strategy": "Leveraged Long Futures",
+            "market_view": "Bullish",
+            "capital": capital
+        }
+
+    return {
+        "strategy": "No Trade",
+        "market_view": "Unclear"
+    }
+@app.get("/market-score")
+def market_score():
+
+    health = market_health()
+
+    positive = health["positive_funding_markets"]
+    negative = health["negative_funding_markets"]
+
+    score = positive - negative
+
+    if score > 0:
+
+        sentiment = "Bullish"
+
+    elif score < 0:
+
+        sentiment = "Bearish"
+
+    else:
+
+        sentiment = "Neutral"
+
+    return {
+        "market_score": score,
+        "sentiment": sentiment
+    }
+@app.get("/asset-ranking")
+def asset_ranking():
+
+    tickers = get_tickers()
+    data = tickers.get("result", [])
+
+    rankings = []
+
+    for item in data:
+
+        symbol = item.get("symbol")
+
+        volume = float(
+            item.get("volume", 0)
+        )
+
+        oi = float(
+            item.get("oi", 0)
+        )
+
+        rankings.append({
+            "symbol": symbol,
+            "score": volume + oi
+        })
+
+    rankings = sorted(
+        rankings,
+        key=lambda x: x["score"],
+        reverse=True
+    )[:10]
+
+    return {
+        "top_assets": rankings
+    }
+@app.get("/strategy-advisor")
+def strategy_advisor(
+    capital: int = Query(100000),
+    risk: str = Query("medium"),
+    duration: str = Query("5days"),
+    goal: str = Query("growth")
+):
+
+    core = core_assets()
+
+    selected_asset = core["core_assets"][0]["symbol"]
+
+    analysis = market_analysis()
+
+    strategy = "Long Futures"
+
+    # Goal-based strategy selection
+    if goal == "income":
+        strategy = "Covered Call"
+
+    elif goal == "hedge":
+        strategy = "Protective Put"
+
+    elif goal == "growth":
+        strategy = "Long Futures"
+
+    elif goal == "speculation":
+        strategy = "Leveraged Futures"
+
+    # Risk adjustments
+    if risk == "low":
+        strategy = "Bull Call Spread"
+
+    elif risk == "high":
+        strategy = "Leveraged Futures"
+
+    score_info = market_score()
+
+    return {
+        "recommended_asset": selected_asset,
+        "market_score": score_info["market_score"],
+        "market_sentiment": score_info["sentiment"],
+        "strategy": strategy,
+        "reason": analysis["analysis"],
+        "capital": capital,
+        "risk": risk,
+        "duration": duration,
+        "goal": goal
+    }
+@app.get("/major-assets")
+def major_assets():
+
+    tickers = get_tickers()
+    data = tickers.get("result", [])
+
+    assets = []
+
+    for item in data:
+
+        symbol = item.get("symbol", "")
+
+        if symbol in ["BTCUSDT", "ETHUSDT"]:
+
+            assets.append({
+                "symbol": symbol,
+                "volume": item.get("volume"),
+                "oi": item.get("oi"),
+                "funding_rate": item.get("funding_rate")
+            })
+
+    return {
+        "assets": assets
+    }
+@app.get("/market-leader")
+def market_leader():
+
+    ranking = asset_ranking()
+
+    leader = ranking["top_assets"][0]
+
+    return {
+        "leader": leader["symbol"],
+        "score": leader["score"]
+    }
+@app.get("/market-context")
+def market_context():
+
+    return {
+        "health": market_health(),
+        "score": market_score(),
+        "leader": market_leader(),
+        "ranking": asset_ranking(),
+        "sentiment": market_sentiment()
+    }
+@app.get("/core-assets")
+def core_assets():
+
+    ranking = asset_ranking()
+
+    allowed = [
+        "BTCUSDT",
+        "ETHUSDT",
+        "SOLUSDT",
+        "XRPUSDT",
+        "DOGEUSDT"
+    ]
+
+    filtered = []
+
+    for item in ranking["top_assets"]:
+
+        if item["symbol"] in allowed:
+            filtered.append(item)
+
+    return {
+        "core_assets": filtered
+    }
+@app.get("/market-analysis")
+def market_analysis():
+
+    score = market_score()
+
+    core = core_assets()
+
+    top_asset = core["core_assets"][0]["symbol"]
+
+    return {
+        "top_asset": top_asset,
+        "market_score": score["market_score"],
+        "market_sentiment": score["sentiment"],
+        "analysis":
+        f"{top_asset} is the strongest core asset "
+        f"under current market conditions."
+    }
