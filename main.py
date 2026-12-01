@@ -763,3 +763,29 @@ Explain:
     return {
         "prompt": prompt
     }
+@app.get("/chat-request")
+def chat_request(
+    capital: int = 100000,
+    risk: str = "medium",
+    duration: str = "5days",
+    goal: str = "growth"
+):
+
+    context = ai_market_context(
+        capital=capital,
+        risk=risk,
+        duration=duration,
+        goal=goal
+    )
+
+    prompt_result = ai_prompt(
+        capital=capital,
+        risk=risk,
+        duration=duration,
+        goal=goal
+    )
+
+    return {
+        "market_context": context["market_context"],
+        "ai_prompt": prompt_result["prompt"]
+    }
