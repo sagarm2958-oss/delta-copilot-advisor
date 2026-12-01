@@ -701,3 +701,65 @@ def ai_market_context(
     return {
         "market_context": advisor
     }
+@app.get("/ai-prompt")
+def ai_prompt(
+    capital: int = 100000,
+    risk: str = "medium",
+    duration: str = "5days",
+    goal: str = "growth"
+):
+
+    context = ai_market_context(
+        capital=capital,
+        risk=risk,
+        duration=duration,
+        goal=goal
+    )
+
+    market = context["market_context"]
+
+    prompt = f"""
+User Profile:
+
+Capital: {capital}
+Risk: {risk}
+Duration: {duration}
+Goal: {goal}
+
+Live Market Context:
+
+Recommended Asset:
+{market['recommended_asset']}
+
+Market Sentiment:
+{market['market_sentiment']}
+
+BTC Sentiment:
+{market['btc_sentiment']}
+
+Market Score:
+{market['market_score']}
+
+Current Strategy Engine Output:
+{market['strategy']}
+
+Reason:
+{market['reason']}
+
+Act as a professional crypto
+derivatives trader.
+
+Recommend the best possible
+futures or options strategy.
+
+Explain:
+1. Why
+2. Entry approach
+3. Risk
+4. What could invalidate
+   the trade.
+"""
+
+    return {
+        "prompt": prompt
+    }
