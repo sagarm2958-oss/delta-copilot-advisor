@@ -683,58 +683,21 @@ def btc_analysis():
         "oi_change_6h": oi_change,
         "sentiment": sentiment
     }
-@app.get("/eth-data")
-def eth_data():
+@app.get("/ai-market-context")
+def ai_market_context(
+    capital: int = 100000,
+    risk: str = "medium",
+    duration: str = "5days",
+    goal: str = "growth"
+):
 
-    tickers = get_tickers()
-    data = tickers.get("result", [])
-
-    for item in data:
-
-        if item.get("symbol") == "ETHUSDT":
-
-            return item
-
-    return {
-        "error": "ETH not found"
-    }
-@app.get("/eth-analysis")
-def eth_analysis():
-
-    eth = eth_data()
-
-    funding = float(
-        eth.get("funding_rate", 0)
+    advisor = strategy_advisor(
+        capital=capital,
+        risk=risk,
+        duration=duration,
+        goal=goal
     )
 
-    oi_change = float(
-        eth.get("oi_change_usd_6h", 0)
-    )
-
-    sentiment = "Neutral"
-
-    if funding > 0 and oi_change > 0:
-        sentiment = "Strong Bullish"
-
-    elif funding > 0 and oi_change < 0:
-        sentiment = "Weak Bullish"
-
-    elif funding < 0 and oi_change < 0:
-        sentiment = "Bearish"
-
     return {
-        "symbol": eth["symbol"],
-        "funding_rate": funding,
-        "oi_change_6h": oi_change,
-        "sentiment": sentiment
-    }
-@app.get("/market-regime")
-def market_regime():
-
-    btc = btc_analysis()
-    eth = eth_analysis()
-
-    return {
-        "btc_sentiment": btc["sentiment"],
-        "eth_sentiment": eth["sentiment"]
+        "market_context": advisor
     }
