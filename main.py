@@ -789,3 +789,23 @@ def chat_request(
         "market_context": context["market_context"],
         "ai_prompt": prompt_result["prompt"]
     }
+@app.get("/ai-advisor")
+def ai_advisor(
+    capital: int = 100000,
+    risk: str = "medium",
+    duration: str = "5days",
+    goal: str = "growth"
+):
+
+    request_data = chat_request(
+        capital=capital,
+        risk=risk,
+        duration=duration,
+        goal=goal
+    )
+
+    return {
+        "status": "AI Ready",
+        "market_context": request_data["market_context"],
+        "prompt_for_llm": request_data["ai_prompt"]
+    }
